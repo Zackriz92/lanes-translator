@@ -77,7 +77,7 @@ button { cursor: pointer; }
   padding: 4px var(--gutter-r) 16px var(--gutter-l);
 }
 .field { display: grid; gap: 6px; min-width: 0; align-content: start; }
-.field > label, .field > .lab { font-size: 0.8rem; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
+.field > label, .field > .lab, .sub-field > label, .sub-field > .lab { font-size: 0.8rem; font-weight: 600; color: var(--muted); letter-spacing: 0.02em; }
 .field input[type="text"], .field input[type="password"], .field textarea, .field select {
   width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px;
   background: var(--bg); min-width: 0;
@@ -152,6 +152,13 @@ button { cursor: pointer; }
 .field select { appearance: auto; }
 .btnrow { display: flex; flex-wrap: wrap; gap: 8px; }
 .speaking { color: var(--s3); font-weight: 700; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chips:empty { display: none; }
+.lchip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 999px; padding: 3px 3px 3px 11px; font-size: 0.85rem; font-weight: 600; background: var(--bg); }
+.lchip button { border: 0; background: transparent; width: 26px; height: 26px; border-radius: 50%; color: var(--muted); font-size: 1rem; line-height: 1; }
+.lchip button:hover { color: var(--ink); }
+.sub-field { display: grid; gap: 6px; }
+.radios { display: grid; gap: 4px; }
 .tail { opacity: 0.55; }
 .wait { color: var(--muted); }
 .latest {
@@ -200,54 +207,55 @@ button { cursor: pointer; }
       <p class="help">The key stays in this browser and is sent only to the speech service. Create one at <a href="https://console.soniox.com" target="_blank" rel="noopener">console.soniox.com</a>.</p>
     </div>
     <div class="field">
-      <span class="lab" id="targetLab">Translate everything into</span>
-      <div class="seg" role="radiogroup" aria-labelledby="targetLab">
-        <label><input type="radio" name="target" id="t-en" value="en" checked><span>English</span></label>
-        <label><input type="radio" name="target" id="t-zh" value="zh"><span lang="zh-Hans">中文</span></label>
-        <label><input type="radio" name="target" id="t-ru" value="ru"><span lang="ru">Русский</span></label>
-      </div>
-      <p class="help">It listens for English, Chinese and Russian at the same time. Change this before you press Start.</p>
-      <span class="lab" id="extraLab">Also show every sentence in</span>
-      <div class="checks" role="group" aria-labelledby="extraLab">
-        <label class="check" id="xl-en"><input type="checkbox" id="x-en" checked> English</label>
-        <label class="check" id="xl-zh"><input type="checkbox" id="x-zh" checked> <span lang="zh-Hans">中文</span></label>
-        <label class="check" id="xl-ru"><input type="checkbox" id="x-ru" checked> <span lang="ru">Русский</span></label>
-      </div>
-      <p class="help">So the others can read what you say. Each extra language is a separate stream and adds to the cost.</p>
-      <label for="topic">Meeting topic</label>
-      <input type="text" id="topic" maxlength="120" value="Shipyard construction, blasting and painting works">
+      <label for="target">My language</label>
+      <select id="target"></select>
+      <p class="help">Everything people say is translated into this language.</p>
+      <label for="extraAdd" id="extraLab">Also show every sentence in</label>
+      <div class="chips" id="extraChips"></div>
+      <select id="extraAdd"></select>
+      <p class="help">So others can read along in their own language. Up to 3. Each extra language adds to the cost.</p>
+      <label for="hintAdd" id="hintLab">Languages people will speak</label>
+      <div class="chips" id="hintChips"></div>
+      <select id="hintAdd"></select>
+      <p class="help">Optional. Leave it empty and any of the 60 languages is detected. Naming them improves accuracy.</p>
     </div>
     <div class="field">
-      <label for="terms">Site terms, one per line</label>
+      <label for="topic">Meeting topic</label>
+      <input type="text" id="topic" maxlength="120" value="Shipyard construction, blasting and painting works">
+      <label for="terms">Special terms, one per line</label>
       <textarea id="terms" spellcheck="false"></textarea>
       <p class="help">Words it should recognise. To force a translation, write <code>source = target</code>, for example <code>грунтовка = primer</code>.</p>
     </div>
     <div class="field">
-      <span class="lab" id="speakLab">Read aloud in</span>
-      <div class="seg" role="radiogroup" aria-labelledby="speakLab">
-        <label><input type="radio" name="speak" id="sp-off" value="off" checked><span>Off</span></label>
-        <label><input type="radio" name="speak" id="sp-zh" value="zh"><span lang="zh-Hans">中文</span></label>
-        <label><input type="radio" name="speak" id="sp-ru" value="ru"><span lang="ru">Русский</span></label>
-        <label><input type="radio" name="speak" id="sp-en" value="en"><span>English</span></label>
-      </div>
-      <div class="field" id="speakOpts" hidden>
-        <span class="lab" id="srcLab">Read aloud what is said in</span>
-        <div class="checks" role="group" aria-labelledby="srcLab">
-          <label class="check" id="rsl-en"><input type="checkbox" id="rs-en" checked> English</label>
-          <label class="check" id="rsl-zh"><input type="checkbox" id="rs-zh"> <span lang="zh-Hans">中文</span></label>
-          <label class="check" id="rsl-ru"><input type="checkbox" id="rs-ru"> <span lang="ru">Русский</span></label>
+      <label for="speak">Read aloud in</label>
+      <select id="speak"></select>
+      <div class="sub-field" id="speakOpts" hidden>
+        <span class="lab" id="whatLab">Read aloud</span>
+        <div class="radios" role="radiogroup" aria-labelledby="whatLab">
+          <label class="check"><input type="radio" name="speakWhat" id="sw-mine" value="mine" checked> <span id="swMineText">Only what is said in my language</span></label>
+          <label class="check"><input type="radio" name="speakWhat" id="sw-all" value="all"> Everything said in other languages</label>
         </div>
-        <label for="elKey">ElevenLabs key</label>
-        <input type="password" id="elKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your ElevenLabs key">
-        <label for="voice">Voice</label>
-        <select id="voice"><option value="">Load your voices first</option></select>
-        <label for="voiceId">Voice ID</label>
-        <input type="text" id="voiceId" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Filled when you pick a voice, or paste one">
-        <div class="btnrow">
+        <span class="lab" id="engLab">Voice</span>
+        <div class="radios" role="radiogroup" aria-labelledby="engLab">
+          <label class="check"><input type="radio" name="engine" id="en-device" value="device" checked> This phone's voice (free)</label>
+          <label class="check"><input type="radio" name="engine" id="en-eleven" value="eleven"> ElevenLabs (natural, paid)</label>
+        </div>
+        <div class="sub-field" id="devOpts">
+          <label for="devVoice">Phone voice</label>
+          <select id="devVoice"></select>
+          <p class="help">More voices can be installed in the phone's text-to-speech settings.</p>
+        </div>
+        <div class="sub-field" id="elOpts" hidden>
+          <label for="elKey">ElevenLabs key</label>
+          <input type="password" id="elKey" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste your ElevenLabs key">
+          <label for="voice">ElevenLabs voice</label>
+          <select id="voice"><option value="">Load your voices first</option></select>
+          <label for="voiceId">Voice ID</label>
+          <input type="text" id="voiceId" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Filled when you pick a voice, or paste one">
           <button type="button" class="ghost" id="loadVoices">Load my voices</button>
-          <button type="button" class="ghost" id="testVoice">Test voice</button>
         </div>
-        <p class="help" id="voiceMsg">Each finished sentence is spoken once. While the voice plays, the microphone pauses so it does not translate itself. ElevenLabs charges per character.</p>
+        <div class="btnrow"><button type="button" class="ghost" id="testVoice">Test voice</button></div>
+        <p class="help" id="voiceMsg">Each finished sentence is spoken once. While the voice plays, the microphone pauses so it does not translate itself.</p>
       </div>
     </div>
   </div>
@@ -483,10 +491,36 @@ function parseTerms(text) {
 var WS_URL = 'wss://stt-rt.soniox.com/transcribe-websocket';
 var MODEL = 'stt-rt-v6';
 var RATE = 16000;
-var LANG_TAG = { en: 'EN', zh: '中文', ru: 'RU' };
-var LANG_ATTR = { en: 'en', zh: 'zh-Hans', ru: 'ru' };
-var LANG_NAME = { en: 'English', zh: '中文', ru: 'Русский' };
-var LANGS = ['en', 'zh', 'ru'];
+// Languages the speech service transcribes and translates (any direction).
+var LANG_LIST = [
+  ['af','Afrikaans','Afrikaans'], ['sq','Albanian','Shqip'], ['ar','Arabic','العربية'], ['az','Azerbaijani','Azərbaycan'],
+  ['eu','Basque','Euskara'], ['be','Belarusian','Беларуская'], ['bn','Bengali','বাংলা'], ['bs','Bosnian','Bosanski'],
+  ['bg','Bulgarian','Български'], ['ca','Catalan','Català'], ['zh','Chinese','中文'], ['hr','Croatian','Hrvatski'],
+  ['cs','Czech','Čeština'], ['da','Danish','Dansk'], ['nl','Dutch','Nederlands'], ['en','English','English'],
+  ['et','Estonian','Eesti'], ['fi','Finnish','Suomi'], ['fr','French','Français'], ['gl','Galician','Galego'],
+  ['de','German','Deutsch'], ['el','Greek','Ελληνικά'], ['gu','Gujarati','ગુજરાતી'], ['he','Hebrew','עברית'],
+  ['hi','Hindi','हिन्दी'], ['hu','Hungarian','Magyar'], ['id','Indonesian','Bahasa Indonesia'], ['it','Italian','Italiano'],
+  ['ja','Japanese','日本語'], ['kn','Kannada','ಕನ್ನಡ'], ['kk','Kazakh','Қазақ'], ['ko','Korean','한국어'],
+  ['lv','Latvian','Latviešu'], ['lt','Lithuanian','Lietuvių'], ['mk','Macedonian','Македонски'], ['ms','Malay','Bahasa Melayu'],
+  ['ml','Malayalam','മലയാളം'], ['mr','Marathi','मराठी'], ['no','Norwegian','Norsk'], ['fa','Persian','فارسی'],
+  ['pl','Polish','Polski'], ['pt','Portuguese','Português'], ['pa','Punjabi','ਪੰਜਾਬੀ'], ['ro','Romanian','Română'],
+  ['ru','Russian','Русский'], ['sr','Serbian','Српски'], ['sk','Slovak','Slovenčina'], ['sl','Slovenian','Slovenščina'],
+  ['es','Spanish','Español'], ['sw','Swahili','Kiswahili'], ['sv','Swedish','Svenska'], ['tl','Tagalog','Tagalog'],
+  ['ta','Tamil','தமிழ்'], ['te','Telugu','తెలుగు'], ['th','Thai','ไทย'], ['tr','Turkish','Türkçe'],
+  ['uk','Ukrainian','Українська'], ['ur','Urdu','اردو'], ['vi','Vietnamese','Tiếng Việt'], ['cy','Welsh','Cymraeg']
+];
+var LANG_INFO = {};
+LANG_LIST.forEach(function (l) { LANG_INFO[l[0]] = { en: l[1], native: l[2] }; });
+var LANGS = LANG_LIST.map(function (l) { return l[0]; });
+var MAX_EXTRAS = 3;
+function langName(c) { var i = LANG_INFO[c]; return i ? i.native : (c || '').toUpperCase(); }
+function langLabel(c) { var i = LANG_INFO[c]; return !i ? c : (i.native === i.en ? i.en : i.native + ' — ' + i.en); }
+function tagOf(c) { return c === 'zh' ? '中文' : (c || '').toUpperCase(); }
+function attrOf(c) { return c === 'zh' ? 'zh-Hans' : c; }
+var LANG_TAG = new Proxy({}, { get: function (_, c) { return tagOf(String(c)); } });
+var LANG_ATTR = new Proxy({}, { get: function (_, c) { return attrOf(String(c)); } });
+var LANG_NAME = new Proxy({}, { get: function (_, c) { return langName(String(c)); } });
+var settings = { extras: ['zh', 'ru'], hints: [] };
 var SAMPLE_EXTRA = [
   { zh: '我们今天早上完成了分段的喷砂。' },
   { ru: 'Можно начать нанесение грунтовки сегодня днём?' },
@@ -525,8 +559,7 @@ function fmt(ms) {
 }
 
 function target() {
-  var r = document.querySelector('input[name="target"]:checked');
-  return r ? r.value : 'en';
+  return $('target').value || 'en';
 }
 
 function ensureSpeaker(key) {
@@ -591,7 +624,7 @@ function paintExtras(el, b) {
     var p = document.createElement('p'), tag = document.createElement('span'), body = document.createElement('span');
     p.className = 'x'; tag.className = 'tag';
     tag.textContent = LANG_TAG[lang];
-    body.lang = LANG_ATTR[lang]; body.textContent = text;
+    body.lang = LANG_ATTR[lang]; body.dir = 'auto'; body.textContent = text;
     p.appendChild(tag); p.appendChild(body); xs.appendChild(p);
   });
   xs.hidden = !any;
@@ -625,7 +658,7 @@ function scheduleExtras() {
 function makeEl(b) {
   var el = document.createElement('article');
   el.className = 'b';
-  el.innerHTML = '<div class="b-head"><span class="who"></span><span class="lang"></span><time></time></div><p class="main"></p><p class="sub" hidden></p><div class="xs" hidden></div>';
+  el.innerHTML = '<div class="b-head"><span class="who"></span><span class="lang"></span><time></time></div><p class="main" dir="auto"></p><p class="sub" dir="auto" hidden></p><div class="xs" hidden></div>';
   els.set(b.id, el);
   $('feed').appendChild(el);
 }
@@ -900,12 +933,12 @@ function buildConfig(lang) {
   var cfg = {
     model: MODEL,
     audio_format: 'pcm_s16le', sample_rate: RATE, num_channels: 1,
-    language_hints: ['en', 'zh', 'ru'],
     enable_speaker_diarization: true,
     enable_language_identification: true,
     enable_endpoint_detection: true,
     translation: { type: 'one_way', target_language: lang }
   };
+  if (settings.hints.length) cfg.language_hints = settings.hints.slice();
   var ctx = {}, topic = $('topic').value.trim(), p = parseTerms($('terms').value);
   if (topic) ctx.general = [{ key: 'domain', value: topic }];
   if (p.terms.length) ctx.terms = p.terms;
@@ -1034,7 +1067,7 @@ async function start() {
   engine.state.bubbles.forEach(function (b) { b.spoken = Infinity; });
   tts.reset();
   extras.forEach(function (l) { if (!secEngines[l]) secEngines[l] = createEngine(); });
-  extraLangs = LANGS.filter(function (l) { return !!secEngines[l]; });
+  extraLangs = Object.keys(secEngines);
   streams = [makeStream(main, true, engine)].concat(extras.map(function (l) { return makeStream(l, false, secEngines[l]); }));
   run.active = true; run.fatal = false;
   run.startedAt = performance.now();
@@ -1090,58 +1123,114 @@ function lockScreen() {
 
 /* ---------- settings ---------- */
 
+function fillLangSelect(sel, first, skip) {
+  var cur = sel.value;
+  sel.textContent = '';
+  if (first) { var o0 = document.createElement('option'); o0.value = first[0]; o0.textContent = first[1]; sel.appendChild(o0); }
+  LANG_LIST.slice().sort(function (a, b) { return a[1].localeCompare(b[1]); }).forEach(function (l) {
+    if (skip && skip.indexOf(l[0]) >= 0) return;
+    var o = document.createElement('option');
+    o.value = l[0]; o.textContent = langLabel(l[0]);
+    sel.appendChild(o);
+  });
+  if (cur && sel.querySelector('option[value="' + cur + '"]')) sel.value = cur;
+}
+
+function renderChips(box, list, onRemove) {
+  box.textContent = '';
+  list.forEach(function (c) {
+    var chip = document.createElement('span'), x = document.createElement('button');
+    chip.className = 'lchip'; chip.lang = attrOf(c);
+    chip.appendChild(document.createTextNode(langName(c)));
+    x.type = 'button'; x.textContent = '×';
+    x.setAttribute('aria-label', 'Remove ' + LANG_INFO[c].en);
+    x.onclick = function () { onRemove(c); };
+    chip.appendChild(x); box.appendChild(chip);
+  });
+}
+
+function syncLangUI() {
+  var main = target();
+  settings.extras = settings.extras.filter(function (c) { return c !== main && LANG_INFO[c]; }).slice(0, MAX_EXTRAS);
+  renderChips($('extraChips'), settings.extras, function (c) {
+    settings.extras = settings.extras.filter(function (x) { return x !== c; }); changed();
+  });
+  renderChips($('hintChips'), settings.hints, function (c) {
+    settings.hints = settings.hints.filter(function (x) { return x !== c; }); changed();
+  });
+  var full = settings.extras.length >= MAX_EXTRAS;
+  fillLangSelect($('extraAdd'), ['', full ? 'Maximum of 3 reached' : '+ Add a language'], settings.extras.concat([main]));
+  $('extraAdd').value = ''; $('extraAdd').disabled = full;
+  fillLangSelect($('hintAdd'), ['', settings.hints.length ? '+ Add a language' : 'Any language (detect automatically)'], settings.hints);
+  $('hintAdd').value = '';
+  $('swMineText').textContent = 'Only what is said in ' + (LANG_INFO[main] ? LANG_INFO[main].en : main);
+}
+
+function changed() {
+  if (run.active) notice('The change applies the next time you press Start.', 'info');
+  saveSettings();
+}
+
 function saveSettings() {
   store.set('lanes.target', target());
   store.set('lanes.terms', $('terms').value);
   store.set('lanes.topic', $('topic').value);
   store.set('lanes.key', $('remember').checked ? $('key').value.trim() : null);
-  store.set('lanes.extra', LANGS.filter(function (l) { return $('x-' + l).checked; }).join(','));
+  store.set('lanes.extra', settings.extras.join(','));
+  store.set('lanes.hints', settings.hints.join(','));
   store.set('lanes.speak', speakLang());
-  store.set('lanes.speakSrc', LANGS.filter(function (l) { return $('rs-' + l).checked; }).join(','));
+  store.set('lanes.speakWhat', speakWhat());
+  store.set('lanes.engine', voiceEngine());
+  if (speakLang() !== 'off') store.set('lanes.devVoice.' + speakLang(), $('devVoice').value || null);
   store.set('lanes.voiceId', $('voiceId').value.trim());
   store.set('lanes.elKey', $('remember').checked ? $('elKey').value.trim() : null);
+  syncLangUI();
   syncSpeak();
   updateSummary();
 }
 
 function selectedExtras(main) {
   main = main || target();
-  return LANGS.filter(function (l) { return l !== main && $('x-' + l).checked; });
-}
-
-function syncExtraBoxes() {
-  var main = target();
-  LANGS.forEach(function (l) { $('xl-' + l).hidden = l === main; });
+  return settings.extras.filter(function (l) { return l !== main; });
 }
 
 function updateSummary() {
-  var extra = selectedExtras().map(function (l) { return LANG_NAME[l]; });
+  var extra = selectedExtras().map(langName);
   var sp = speakLang();
-  $('setupSummary').textContent = 'into ' + LANG_NAME[target()] + (extra.length ? ', also ' + extra.join(' and ') : '') +
-    (sp !== 'off' ? ', reads aloud in ' + LANG_NAME[sp] : '') + ($('key').value.trim() ? '' : ', key needed');
+  $('setupSummary').textContent = 'into ' + langName(target()) + (extra.length ? ', also ' + extra.join(', ') : '') +
+    (sp !== 'off' ? ', reads aloud in ' + langName(sp) : '') + ($('key').value.trim() ? '' : ', key needed');
 }
 
+function splitCodes(v) { return String(v || '').split(',').filter(function (c) { return LANG_INFO[c]; }); }
+
 function loadSettings() {
+  fillLangSelect($('target'));
+  fillLangSelect($('speak'), ['off', 'Off']);
   var t = store.get('lanes.target');
-  if (t && $('t-' + t)) $('t-' + t).checked = true;
+  $('target').value = LANG_INFO[t] ? t : 'en';
   var terms = store.get('lanes.terms');
   $('terms').value = terms == null ? DEFAULT_TERMS : terms;
   var ex = store.get('lanes.extra');
-  if (ex != null) LANGS.forEach(function (l) { $('x-' + l).checked = ex.split(',').indexOf(l) >= 0; });
-  syncExtraBoxes();
+  if (ex != null) settings.extras = splitCodes(ex);
+  var hi = store.get('lanes.hints');
+  if (hi != null) settings.hints = splitCodes(hi);
+  else if (ex != null) settings.hints = ['en', 'zh', 'ru'];   // earlier versions always listened for these
   var topic = store.get('lanes.topic');
   if (topic != null) $('topic').value = topic;
   var k = store.get('lanes.key');
   if (k) { $('key').value = k; $('remember').checked = true; $('setup').open = false; }
   var sp = store.get('lanes.speak');
-  if (sp && $('sp-' + sp)) $('sp-' + sp).checked = true;
-  var ss = store.get('lanes.speakSrc');
-  if (ss != null) LANGS.forEach(function (l) { $('rs-' + l).checked = ss.split(',').indexOf(l) >= 0; });
+  $('speak').value = sp && (sp === 'off' || LANG_INFO[sp]) ? sp : 'off';
+  var sw = store.get('lanes.speakWhat');
+  if (sw && $('sw-' + sw)) $('sw-' + sw).checked = true;
+  var en = store.get('lanes.engine');
+  if (en === 'eleven' || (en == null && store.get('lanes.elKey'))) $('en-eleven').checked = true;
   var ek = store.get('lanes.elKey');
   if (ek) { $('elKey').value = ek; $('remember').checked = true; }
   var vid = store.get('lanes.voiceId');
   if (vid) $('voiceId').value = vid;
   try { fillVoices(JSON.parse(store.get('lanes.voices') || '[]'), true); } catch (e) {}
+  syncLangUI();
   syncSpeak();
   updateSummary();
 }
@@ -1172,18 +1261,17 @@ $('keyShow').onclick = function () {
 };
 $('key').oninput = updateSummary;
 $('remember').onchange = saveSettings;
-document.querySelectorAll('input[name="target"]').forEach(function (r) {
-  r.onchange = function () {
-    if (run.active) notice('The new language applies the next time you press Start.', 'info');
-    syncExtraBoxes(); saveSettings();
-  };
-});
-LANGS.forEach(function (l) {
-  $('x-' + l).onchange = function () {
-    if (run.active) notice('The change applies the next time you press Start.', 'info');
-    saveSettings();
-  };
-});
+$('target').onchange = changed;
+$('extraAdd').onchange = function () {
+  var c = this.value;
+  if (c && settings.extras.indexOf(c) < 0 && settings.extras.length < MAX_EXTRAS) settings.extras.push(c);
+  changed();
+};
+$('hintAdd').onchange = function () {
+  var c = this.value;
+  if (c && settings.hints.indexOf(c) < 0) settings.hints.push(c);
+  changed();
+};
 $('scroll').addEventListener('scroll', function () {
   var sc = $('scroll');
   stick = sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 60;
@@ -1197,31 +1285,78 @@ window.addEventListener('beforeunload', function (e) {
   if (run.active) { e.preventDefault(); e.returnValue = ''; }
 });
 
-/* ---------- read aloud (ElevenLabs) ---------- */
+/* ---------- read aloud ---------- */
 
 var EL_API = 'https://api.elevenlabs.io';
 var EL_MODEL = 'eleven_flash_v2_5';
-var TEST_LINE = { en: 'Hello. This is the voice that will read the meeting aloud.',
-                  zh: '你好，我会在会议中为大家朗读翻译。',
-                  ru: 'Здравствуйте. Этим голосом я буду озвучивать перевод на совещании.' };
+var TEST_LINE = {
+  en: 'Hello. This is the voice that will read your meetings aloud.',
+  zh: '你好，这是会议中为您朗读的声音。',
+  ru: 'Здравствуйте. Этим голосом будут озвучиваться ваши встречи.',
+  ja: 'こんにちは。会議ではこの声で読み上げます。',
+  ko: '안녕하세요. 회의 중에 이 목소리로 읽어 드립니다.',
+  es: 'Hola, esta es la voz que leerá tus reuniones.',
+  fr: 'Bonjour, voici la voix qui lira vos réunions.',
+  de: 'Hallo, mit dieser Stimme werden Ihre Besprechungen vorgelesen.',
+  pt: 'Olá, esta é a voz que vai ler as suas reuniões.',
+  it: 'Ciao, questa è la voce che leggerà le tue riunioni.',
+  ar: 'مرحبًا، هذا هو الصوت الذي سيقرأ اجتماعاتك.',
+  hi: 'नमस्ते, यह वह आवाज़ है जो आपकी बैठकें पढ़कर सुनाएगी।',
+  id: 'Halo, ini suara yang akan membacakan rapat Anda.',
+  ms: 'Helo, ini suara yang akan membacakan mesyuarat anda.',
+  th: 'สวัสดีครับ นี่คือเสียงที่จะอ่านการประชุมของคุณ',
+  vi: 'Xin chào, đây là giọng đọc cho các cuộc họp của bạn.',
+  tr: 'Merhaba, toplantılarınızı bu ses okuyacak.',
+  uk: 'Вітаю. Цим голосом будуть озвучуватися ваші зустрічі.'
+};
 
-function speakLang() {
-  var r = document.querySelector('input[name="speak"]:checked');
-  return r ? r.value : 'off';
-}
-
-function speakSources() {
-  var o = {};
-  LANGS.forEach(function (l) { o[l] = $('rs-' + l).checked; });
-  return o;
-}
+function speakLang() { return $('speak').value || 'off'; }
+function speakWhat() { var r = document.querySelector('input[name="speakWhat"]:checked'); return r ? r.value : 'mine'; }
+function voiceEngine() { var r = document.querySelector('input[name="engine"]:checked'); return r ? r.value : 'device'; }
 
 function syncSpeak() {
-  var sp = speakLang();
+  var sp = speakLang(), el = voiceEngine() === 'eleven';
   $('speakOpts').hidden = sp === 'off';
-  LANGS.forEach(function (l) { $('rsl-' + l).hidden = l === sp; });
+  $('devOpts').hidden = el;
+  $('elOpts').hidden = !el;
   $('voiceBtn').hidden = sp === 'off';
+  fillDeviceVoices();
 }
+
+var DEV_ALIASES = { zh: ['zh', 'cmn', 'yue'], no: ['no', 'nb', 'nn'], tl: ['tl', 'fil'], he: ['he', 'iw'], id: ['id', 'in'] };
+function voiceMatches(v, code) {
+  var l = String(v.lang || '').toLowerCase().replace(/_/g, '-');
+  return (DEV_ALIASES[code] || [code]).some(function (p) { return l === p || l.indexOf(p + '-') === 0; });
+}
+function deviceVoices(code) {
+  try { return window.speechSynthesis.getVoices().filter(function (v) { return voiceMatches(v, code); }); }
+  catch (e) { return []; }
+}
+function fillDeviceVoices() {
+  var sel = $('devVoice'), code = speakLang();
+  sel.textContent = '';
+  if (code === 'off') return;
+  var saved = store.get('lanes.devVoice.' + code) || '', list = deviceVoices(code);
+  var o0 = document.createElement('option');
+  o0.value = '';
+  o0.textContent = list.length ? 'Phone default for ' + LANG_INFO[code].en : 'No ' + LANG_INFO[code].en + ' voice found on this device';
+  sel.appendChild(o0);
+  list.forEach(function (v) {
+    var o = document.createElement('option');
+    o.value = v.voiceURI; o.textContent = v.name + (v.localService === false ? ' (needs internet)' : '');
+    if (v.voiceURI === saved) o.selected = true;
+    sel.appendChild(o);
+  });
+}
+function pickDeviceVoice(code) {
+  var list = deviceVoices(code);
+  if (!list.length) return null;
+  var uri = speakLang() === code ? $('devVoice').value : (store.get('lanes.devVoice.' + code) || '');
+  return list.filter(function (v) { return v.voiceURI === uri; })[0] ||
+         list.filter(function (v) { return v.default; })[0] ||
+         list.filter(function (v) { return v.localService; })[0] || list[0];
+}
+try { window.speechSynthesis.onvoiceschanged = function () { fillDeviceVoices(); }; } catch (e) {}
 
 function voiceMsg(text) { $('voiceMsg').textContent = text; }
 
@@ -1248,6 +1383,13 @@ var tts = (function () {
       if (ctx.state === 'suspended') ctx.resume();
       var b = ctx.createBuffer(1, 1, 22050), s = ctx.createBufferSource();
       s.buffer = b; s.connect(ctx.destination); s.start(0);
+    } catch (e) {}
+    try {
+      if (window.speechSynthesis && !api.synthReady) {
+        var u = new SpeechSynthesisUtterance(' ');
+        u.volume = 0; window.speechSynthesis.speak(u);
+        api.synthReady = true;
+      }
     } catch (e) {}
   };
 
@@ -1294,6 +1436,7 @@ var tts = (function () {
     if (busy || !queue.length) return;
     busy = true;
     var item = queue.shift();
+    if (item.kind === 'dev') { playDevice(item); return; }
     item.p.then(function (buf) {
       if (!api.on || api.disabled) { done(); return; }
       src = ctx.createBufferSource();
@@ -1304,6 +1447,32 @@ var tts = (function () {
     }, function (err) { failed(err); done(); });
   }
 
+  var current = null;
+  function playDevice(item) {
+    var synth = window.speechSynthesis, finished = false, started = false, guard;
+    function end() {
+      if (finished) return;
+      finished = true; clearTimeout(guard); current = null; done();
+    }
+    if (!api.on || api.disabled || !synth) { end(); return; }
+    var u = new SpeechSynthesisUtterance(item.text), v = pickDeviceVoice(item.lang);
+    if (v) { u.voice = v; u.lang = v.lang; }
+    else {
+      u.lang = attrOf(item.lang);
+      if (!api.warned[item.lang]) {
+        api.warned[item.lang] = true;
+        notice('This phone has no ' + LANG_INFO[item.lang].en + ' voice. Install one in its text-to-speech settings, or switch to ElevenLabs.', 'info');
+      }
+    }
+    u.onstart = function () { started = true; setPlaying(true); };
+    u.onend = end;
+    u.onerror = end;
+    current = { end: end };
+    // Some browsers drop an utterance without any event; never let the queue stall.
+    guard = setTimeout(function () { if (!started) end(); else guard = setTimeout(end, 20000); }, 4000);
+    synth.speak(u);
+  }
+
   function done() {
     if (src) { try { src.onended = null; } catch (e) {} }
     src = null; busy = false;
@@ -1311,8 +1480,19 @@ var tts = (function () {
     pump();
   }
 
+  api.warned = {};
   api.say = function (text, lang) {
     if (api.disabled || !api.on) return;
+    if (voiceEngine() === 'device') {
+      if (!window.speechSynthesis) {
+        api.disabled = true;
+        notice('This browser cannot read aloud. Switch the voice to ElevenLabs in Setup.', 'info');
+        return;
+      }
+      queue.push({ kind: 'dev', text: text, lang: lang });
+      pump();
+      return;
+    }
     if (!$('elKey').value.trim() || !$('voiceId').value.trim()) {
       api.disabled = true;
       notice('Add your ElevenLabs key and pick a voice in Setup to read aloud.', 'info');
@@ -1330,6 +1510,8 @@ var tts = (function () {
   api.stopAll = function () {
     queue = [];
     if (src) { try { src.stop(0); } catch (e) {} }
+    try { if (window.speechSynthesis) window.speechSynthesis.cancel(); } catch (e) {}
+    if (current) current.end();
   };
 
   api.reset = function () { api.disabled = false; };
@@ -1341,12 +1523,12 @@ var tts = (function () {
 function checkSpeak() {
   var lang = speakLang();
   if (lang === 'off' || !tts.on || tts.disabled || sampleShown) return;
-  var src = speakSources(), now = performance.now(), bs = engine.state.bubbles;
+  var what = speakWhat(), now = performance.now(), bs = engine.state.bubbles;
   for (var i = Math.max(0, bs.length - 12); i < bs.length; i++) {
     var b = bs[i];
     if (b.spoken === Infinity || b.prov) continue;
     var from = langOf(b);
-    if (!from || from === lang || !src[from]) continue;
+    if (!from || from === lang || (what === 'mine' && from !== shownTarget)) continue;
     var text = lang === shownTarget ? b.trans : ((b.extraFin && b.extraFin[lang]) || '');
     if (b.spText !== text) { b.spText = text; b.spSince = now; continue; }
     if (b.origTail || now - b.spSince < 900) continue;
@@ -1409,14 +1591,16 @@ $('loadVoices').onclick = loadVoices;
 $('voice').onchange = function () { if (this.value) { $('voiceId').value = this.value; saveSettings(); } };
 $('voiceId').onchange = saveSettings;
 $('elKey').onchange = saveSettings;
-document.querySelectorAll('input[name="speak"]').forEach(function (r) { r.onchange = saveSettings; });
-LANGS.forEach(function (l) { $('rs-' + l).onchange = saveSettings; });
+$('speak').onchange = function () { fillDeviceVoices(); saveSettings(); };
+$('devVoice').onchange = saveSettings;
+document.querySelectorAll('input[name="speakWhat"], input[name="engine"]').forEach(function (r) { r.onchange = saveSettings; });
 $('testVoice').onclick = function () {
   var lang = speakLang();
   if (lang === 'off') { voiceMsg('Choose a language to read aloud in first.'); return; }
   tts.unlock(); tts.reset(); tts.on = true; syncVoiceBtn();
   notice(null);
-  tts.say(TEST_LINE[lang], lang);
+  tts.warned = {};
+  tts.say(TEST_LINE[lang] || langName(lang), lang);
 };
 function syncVoiceBtn() {
   $('voiceBtn').textContent = tts.on ? 'Mute' : 'Unmute';
