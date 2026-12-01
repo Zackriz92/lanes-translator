@@ -204,6 +204,9 @@ button { cursor: pointer; }
         <button type="button" class="ghost" id="keyShow" aria-pressed="false">Show</button>
       </div>
       <label class="check"><input type="checkbox" id="remember"> Remember keys on this device</label>
+      <label for="micSel">Microphone</label>
+      <select id="micSel"><option value="">Phone default</option></select>
+      <p class="help">With AirPods or earphones, choose the phone's own microphone so it hears the whole table.</p>
       <p class="help">The key stays in this browser and is sent only to the speech service. Create one at <a href="https://console.soniox.com" target="_blank" rel="noopener">console.soniox.com</a>.</p>
     </div>
     <div class="field">
@@ -232,18 +235,25 @@ button { cursor: pointer; }
       <div class="sub-field" id="speakOpts" hidden>
         <span class="lab" id="whatLab">Read aloud</span>
         <div class="radios" role="radiogroup" aria-labelledby="whatLab">
-          <label class="check"><input type="radio" name="speakWhat" id="sw-mine" value="mine" checked> <span id="swMineText">Only what is said in my language</span></label>
-          <label class="check"><input type="radio" name="speakWhat" id="sw-all" value="all"> Everything said in other languages</label>
+          <label class="check"><input type="radio" name="speakWhat" id="sw-all" value="all" checked> <span id="swAllText">What others say, translated</span></label>
+          <label class="check"><input type="radio" name="speakWhat" id="sw-mine" value="mine"> <span id="swMineText">What I say, so others can hear it</span></label>
         </div>
         <span class="lab" id="engLab">Voice</span>
         <div class="radios" role="radiogroup" aria-labelledby="engLab">
-          <label class="check"><input type="radio" name="engine" id="en-device" value="device" checked> This phone's voice (free)</label>
+          <label class="check"><input type="radio" name="engine" id="en-soniox" value="soniox" checked> Soniox voice (clear, uses your Soniox key)</label>
+          <label class="check"><input type="radio" name="engine" id="en-device" value="device"> This phone's voice (free)</label>
           <label class="check"><input type="radio" name="engine" id="en-eleven" value="eleven"> ElevenLabs (natural, paid)</label>
+        </div>
+        <label class="check"><input type="checkbox" id="earMode"> I am listening on earphones or AirPods</label>
+        <div class="sub-field" id="sxOpts">
+          <label for="sxVoice">Soniox voice</label>
+          <select id="sxVoice"></select>
+          <button type="button" class="ghost" id="sxLoad">Load all voices</button>
         </div>
         <div class="sub-field" id="devOpts">
           <label for="devVoice">Phone voice</label>
           <select id="devVoice"></select>
-          <p class="help">More voices can be installed in the phone's text-to-speech settings.</p>
+          <p class="help" id="devHelp">More voices can be installed in the phone's text-to-speech settings.</p>
         </div>
         <div class="sub-field" id="elOpts" hidden>
           <label for="elKey">ElevenLabs key</label>
@@ -255,7 +265,7 @@ button { cursor: pointer; }
           <button type="button" class="ghost" id="loadVoices">Load my voices</button>
         </div>
         <div class="btnrow"><button type="button" class="ghost" id="testVoice">Test voice</button></div>
-        <p class="help" id="voiceMsg">Each finished sentence is spoken once. While the voice plays, the microphone pauses so it does not translate itself.</p>
+        <p class="help" id="voiceMsg">Each finished sentence is spoken once. Without earphones, the microphone pauses while the voice plays so it does not translate itself.</p>
       </div>
     </div>
   </div>
@@ -843,14 +853,15 @@ var WORKLET = 'class Tap extends AudioWorkletProcessor{constructor(){super();thi
   'process(i){var c=i[0]&&i[0][0];if(c){for(var k=0;k<c.length;k++){this.b[this.n++]=c[k];if(this.n===this.b.length){this.port.postMessage(this.b.slice(0));this.n=0}}}return true}}' +
   'registerProcessor("pcm-tap",Tap)';
 
-async function startAudio(stream) {
+async function startAudio(stream, keepClock) {
   var AC = window.AudioContext || window.webkitAudioContext;
   var ctx, src;
   try { ctx = new AC({ sampleRate: RATE }); src = ctx.createMediaStreamSource(stream); }
   catch (e) { try { if (ctx) ctx.close(); } catch (e2) {} ctx = new AC(); src = ctx.createMediaStreamSource(stream); }
   if (ctx.state === 'suspended') { try { await ctx.resume(); } catch (e) {} }
   audio.resample = makeResampler(ctx.sampleRate, RATE);
-  audio.acc = []; audio.accLen = 0; audio.sent = 0;
+  audio.acc = []; audio.accLen = 0;
+  if (!keepClock) audio.sent = 0;
   var sink = ctx.createGain(); sink.gain.value = 0; sink.connect(ctx.destination);
   var node = null;
   if (ctx.audioWorklet && window.AudioWorkletNode) {
@@ -868,6 +879,71 @@ async function startAudio(stream) {
   }
   src.connect(node); node.connect(sink);
   audio.ctx = ctx; audio.stream = stream; audio.node = node; audio.src = src;
+  watchMute(stream);
+}
+
+// iPhones can mute the microphone when another sound plays (a known iOS bug with
+// the phone voice). If that happens, open the microphone again without stopping.
+var micRestarts = 0;
+function watchMute(stream) {
+  var track = stream.getAudioTracks()[0];
+  if (!track) return;
+  track.onmute = function () {
+    setTimeout(function () {
+      if (!run.active || audio.stream !== stream || !track.muted) return;
+      restartMic();
+    }, 700);
+  };
+}
+async function restartMic() {
+  if (micRestarts >= 5) {
+    notice('The phone keeps muting the microphone. Switch the voice to Soniox in Setup, then press Start again.');
+    return;
+  }
+  micRestarts += 1;
+  try {
+    var st = await getMic(true);
+    if (!run.active) { st.getTracks().forEach(function (t) { t.stop(); }); return; }
+    flushAudio();
+    stopAudio();
+    await startAudio(st, true);
+    if (voiceEngine() === 'device') notice('The phone voice muted the microphone, so it was restarted. The Soniox voice avoids this.', 'info');
+  } catch (e) {
+    notice('The microphone stopped and could not be restarted. Press Stop, then Start.');
+  }
+}
+
+function micBase() { return { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true }; }
+async function getMic(quiet) {
+  var id = $('micSel').value;
+  if (id) {
+    try { return await navigator.mediaDevices.getUserMedia({ audio: Object.assign({ deviceId: { exact: id } }, micBase()) }); }
+    catch (e) {
+      if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) throw e;
+      if (!quiet) notice('The chosen microphone is not available, so the phone default is used.', 'info');
+    }
+  }
+  return navigator.mediaDevices.getUserMedia({ audio: micBase() });
+}
+async function fillMics() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+  var sel = $('micSel'), saved = store.get('lanes.mic') || '', savedLabel = store.get('lanes.micLabel') || '';
+  try {
+    var list = (await navigator.mediaDevices.enumerateDevices()).filter(function (d) { return d.kind === 'audioinput'; });
+    var cur = sel.value || saved;
+    sel.textContent = '';
+    var o0 = document.createElement('option'); o0.value = ''; o0.textContent = 'Phone default'; sel.appendChild(o0);
+    var n = 0, picked = '';
+    list.forEach(function (d) {
+      if (!d.deviceId || d.deviceId === 'default' || d.deviceId === 'communications') return;
+      n += 1;
+      var o = document.createElement('option');
+      o.value = d.deviceId; o.textContent = d.label || ('Microphone ' + n);
+      if (d.deviceId === cur || (!picked && savedLabel && d.label === savedLabel)) picked = d.deviceId;
+      sel.appendChild(o);
+    });
+    sel.value = picked;
+  } catch (e) {}
 }
 
 function stopAudio() {
@@ -1056,7 +1132,7 @@ async function start() {
   setStatus('connecting');
   var stream;
   try {
-    stream = await navigator.mediaDevices.getUserMedia({ audio: { channelCount: 1, echoCancellation: false, noiseSuppression: true, autoGainControl: true } });
+    stream = await getMic();
   } catch (e) { setStatus('idle'); notice(micMessage(e)); return; }
 
   if (sampleShown) clearAll();
@@ -1078,6 +1154,8 @@ async function start() {
   try { await startAudio(stream); }
   catch (e) { fail('The microphone could not be started' + (e && e.message ? ' (' + e.message + ').' : '.')); return; }
   if (!run.active) return;
+  micRestarts = 0;
+  fillMics();
   streams.forEach(connect);
   if (!run.active) return;
   run.timer = setInterval(function () { if (run.active && streams[0] && streams[0].open) setStatus('listening'); }, 500);
@@ -1163,7 +1241,14 @@ function syncLangUI() {
   $('extraAdd').value = ''; $('extraAdd').disabled = full;
   fillLangSelect($('hintAdd'), ['', settings.hints.length ? '+ Add a language' : 'Any language (detect automatically)'], settings.hints);
   $('hintAdd').value = '';
-  $('swMineText').textContent = 'Only what is said in ' + (LANG_INFO[main] ? LANG_INFO[main].en : main);
+  var spk = speakLang(), mainName = LANG_INFO[main] ? LANG_INFO[main].en : main;
+  var spkName = LANG_INFO[spk] ? LANG_INFO[spk].en : 'that language';
+  $('swAllText').textContent = 'What others say, translated into ' + spkName;
+  $('swMineText').textContent = 'What I say in ' + mainName + ', in ' + spkName + ' for others to hear';
+  var mineOk = spk !== main;
+  $('sw-mine').disabled = !mineOk;
+  $('sw-mine').closest('label').hidden = !mineOk;
+  if (!mineOk && $('sw-mine').checked) $('sw-all').checked = true;
 }
 
 function changed() {
@@ -1179,8 +1264,13 @@ function saveSettings() {
   store.set('lanes.extra', settings.extras.join(','));
   store.set('lanes.hints', settings.hints.join(','));
   store.set('lanes.speak', speakLang());
-  store.set('lanes.speakWhat', speakWhat());
-  store.set('lanes.engine', voiceEngine());
+  store.set('lanes.speakWhat2', speakWhat());
+  store.set('lanes.engine2', voiceEngine());
+  store.set('lanes.earMode', $('earMode').checked ? '1' : null);
+  store.set('lanes.sxVoice', $('sxVoice').value || null);
+  store.set('lanes.mic', $('micSel').value || null);
+  var mo = $('micSel').selectedOptions && $('micSel').selectedOptions[0];
+  store.set('lanes.micLabel', $('micSel').value && mo ? mo.textContent : null);
   if (speakLang() !== 'off') store.set('lanes.devVoice.' + speakLang(), $('devVoice').value || null);
   store.set('lanes.voiceId', $('voiceId').value.trim());
   store.set('lanes.elKey', $('remember').checked ? $('elKey').value.trim() : null);
@@ -1221,10 +1311,14 @@ function loadSettings() {
   if (k) { $('key').value = k; $('remember').checked = true; $('setup').open = false; }
   var sp = store.get('lanes.speak');
   $('speak').value = sp && (sp === 'off' || LANG_INFO[sp]) ? sp : 'off';
-  var sw = store.get('lanes.speakWhat');
+  var sw = store.get('lanes.speakWhat2');
   if (sw && $('sw-' + sw)) $('sw-' + sw).checked = true;
-  var en = store.get('lanes.engine');
-  if (en === 'eleven' || (en == null && store.get('lanes.elKey'))) $('en-eleven').checked = true;
+  var en = store.get('lanes.engine2') || (store.get('lanes.engine') === 'eleven' ? 'eleven' : 'soniox');
+  if ($('en-' + en)) $('en-' + en).checked = true;
+  $('earMode').checked = store.get('lanes.earMode') === '1';
+  fillSxVoices(null, store.get('lanes.sxVoice'));
+  try { var sxl = JSON.parse(store.get('lanes.sxVoices') || 'null'); if (sxl) fillSxVoices(sxl, store.get('lanes.sxVoice')); } catch (e) {}
+  fillMics();
   var ek = store.get('lanes.elKey');
   if (ek) { $('elKey').value = ek; $('remember').checked = true; }
   var vid = store.get('lanes.voiceId');
@@ -1310,15 +1404,76 @@ var TEST_LINE = {
   uk: 'Вітаю. Цим голосом будуть озвучуватися ваші зустрічі.'
 };
 
+var IS_IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+var SX_TTS = 'https://tts-rt.soniox.com/tts';
+var SX_TTS_MODEL = 'tts-rt-v2';
+var SX_VOICES = [
+  { id: 'Adrian', desc: 'male' }, { id: 'Bryce', desc: 'male' }, { id: 'Andrei', desc: 'male' },
+  { id: 'Arthur', desc: 'male' }, { id: 'Alistair', desc: 'male' }, { id: 'Bennett', desc: 'male' },
+  { id: 'Cooper', desc: 'male' }, { id: 'Damian', desc: 'male' }, { id: 'Maya', desc: 'female' }
+];
+function fillSxVoices(list, keep) {
+  var sel = $('sxVoice'), cur = keep || sel.value || 'Adrian';
+  list = list || SX_VOICES;
+  sel.textContent = '';
+  list.forEach(function (v) {
+    var o = document.createElement('option');
+    o.value = v.id; o.textContent = v.id + (v.desc ? ' \u00b7 ' + v.desc : '');
+    sel.appendChild(o);
+  });
+  if (!sel.querySelector('option[value="' + cur + '"]')) {
+    var o = document.createElement('option'); o.value = cur; o.textContent = cur; sel.insertBefore(o, sel.firstChild);
+  }
+  sel.value = cur;
+}
+async function sxError(r) {
+  var m = '', t = '';
+  try { var j = await r.json(); m = j.error_message || j.message || ''; t = j.error_type || ''; } catch (e) {}
+  var err = new Error(m || ('error ' + r.status));
+  err.status = r.status; err.type = t;
+  return err;
+}
+async function loadSxVoices() {
+  var key = $('key').value.trim(), btn = $('sxLoad');
+  if (!key) { voiceMsg('Paste your Soniox key at the top of Setup first.'); return; }
+  btn.disabled = true; btn.textContent = 'Loading\u2026';
+  try {
+    var all = [], cursor = null, pages = 0;
+    do {
+      var r = await fetch('https://api.soniox.com/v1/shared-voices?model=' + SX_TTS_MODEL + '&limit=200' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''),
+        { headers: { 'Authorization': 'Bearer ' + key } });
+      if (!r.ok) throw await sxError(r);
+      var j = await r.json();
+      all = all.concat(j.voices || []);
+      cursor = j.next_page_cursor;
+    } while (cursor && ++pages < 5);
+    var list = all.map(function (v) {
+      return { id: v.id, male: v.gender === 'male', desc: [v.gender, v.accent, v.age && String(v.age).replace('_', ' ')].filter(Boolean).join(', ') };
+    }).sort(function (a, b) { return (b.male - a.male) || a.id.localeCompare(b.id); });
+    if (!list.length) throw new Error('no voices returned');
+    fillSxVoices(list);
+    store.set('lanes.sxVoices', JSON.stringify(list.map(function (v) { return { id: v.id, desc: v.desc }; })));
+    voiceMsg(list.length + ' voices loaded, male voices first. Every voice speaks every language.');
+  } catch (e) {
+    voiceMsg('Could not load the full list' + (e && e.message ? ' (' + e.message + ')' : '') + '. The voices already listed still work.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Load all voices';
+  }
+}
+
 function speakLang() { return $('speak').value || 'off'; }
 function speakWhat() { var r = document.querySelector('input[name="speakWhat"]:checked'); return r ? r.value : 'mine'; }
 function voiceEngine() { var r = document.querySelector('input[name="engine"]:checked'); return r ? r.value : 'device'; }
 
 function syncSpeak() {
-  var sp = speakLang(), el = voiceEngine() === 'eleven';
+  var sp = speakLang(), eng = voiceEngine();
   $('speakOpts').hidden = sp === 'off';
-  $('devOpts').hidden = el;
-  $('elOpts').hidden = !el;
+  $('sxOpts').hidden = eng !== 'soniox';
+  $('devOpts').hidden = eng !== 'device';
+  $('elOpts').hidden = eng !== 'eleven';
+  $('devHelp').textContent = IS_IOS
+    ? 'On iPhone the phone voice can mute the microphone while it speaks. Use the Soniox voice for meetings.'
+    : 'More voices can be installed in the phone\'s text-to-speech settings.';
   $('voiceBtn').hidden = sp === 'off';
   fillDeviceVoices();
 }
@@ -1397,7 +1552,23 @@ var tts = (function () {
     return new Promise(function (res, rej) { ctx.decodeAudioData(buf, res, rej); });
   }
 
+  function fetchSoniox(text, lang, model) {
+    model = model || SX_TTS_MODEL;
+    return fetch(SX_TTS, {
+      method: 'POST',
+      headers: { 'Authorization': 'Bearer ' + $('key').value.trim(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: model, text: text, voice: $('sxVoice').value || 'Adrian', language: lang, audio_format: 'mp3' })
+    }).then(function (r) {
+      if (r.ok) return r.arrayBuffer();
+      return sxError(r).then(function (e) {
+        if (model !== 'tts-rt-v1' && r.status === 400 && /model/i.test(e.message + ' ' + e.type)) return fetchSoniox(text, lang, 'tts-rt-v1');
+        throw e;
+      });
+    });
+  }
+
   function fetchAudio(text, lang) {
+    if (voiceEngine() === 'soniox') return fetchSoniox(text, lang).then(function (b) { return b instanceof AudioBuffer ? b : decode(b); });
     var key = $('elKey').value.trim(), voice = $('voiceId').value.trim();
     return fetch(EL_API + '/v1/text-to-speech/' + encodeURIComponent(voice) + '?output_format=mp3_44100_64', {
       method: 'POST',
@@ -1411,18 +1582,19 @@ var tts = (function () {
 
   function failed(err) {
     var st = err && err.status, d = err && err.message ? ' (' + err.message + ')' : '';
+    var who = voiceEngine() === 'soniox' ? 'Soniox' : 'ElevenLabs';
     if (st === 401 || st === 402 || st === 403) {
       api.disabled = true; queue = [];
-      notice('ElevenLabs refused to read aloud. Check the key and that it has credit left.' + d);
+      notice(who + ' refused to read aloud. Check the key and that the account has credit left.' + d);
     } else if (st === 404 || st === 400 || st === 422) {
       api.disabled = true; queue = [];
-      notice('ElevenLabs could not use that voice. Pick another voice in Setup.' + d);
+      notice(who + ' could not use that voice. Pick another voice in Setup.' + d);
     } else if (st === 429) {
-      notice('ElevenLabs is busy, so one sentence was not read aloud.', 'info');
+      notice(who + ' is busy, so one sentence was not read aloud.', 'info');
     } else if (!st) {
-      notice('Could not reach ElevenLabs, so one sentence was not read aloud.', 'info');
+      notice('Could not reach ' + who + ', so one sentence was not read aloud. Check the connection.', 'info');
     } else {
-      notice('ElevenLabs could not read one sentence aloud.' + d, 'info');
+      notice(who + ' could not read one sentence aloud.' + d, 'info');
     }
   }
 
@@ -1493,7 +1665,12 @@ var tts = (function () {
       pump();
       return;
     }
-    if (!$('elKey').value.trim() || !$('voiceId').value.trim()) {
+    if (voiceEngine() === 'soniox' && !$('key').value.trim()) {
+      api.disabled = true;
+      notice('Paste your Soniox key in Setup to read aloud.', 'info');
+      return;
+    }
+    if (voiceEngine() === 'eleven' && (!$('elKey').value.trim() || !$('voiceId').value.trim())) {
       api.disabled = true;
       notice('Add your ElevenLabs key and pick a voice in Setup to read aloud.', 'info');
       return;
@@ -1505,7 +1682,7 @@ var tts = (function () {
     pump();
   };
 
-  api.muting = function () { return sounding || performance.now() < quietUntil; };
+  api.muting = function () { return !$('earMode').checked && (sounding || performance.now() < quietUntil); };
 
   api.stopAll = function () {
     queue = [];
@@ -1528,7 +1705,7 @@ function checkSpeak() {
     var b = bs[i];
     if (b.spoken === Infinity || b.prov) continue;
     var from = langOf(b);
-    if (!from || from === lang || (what === 'mine' && from !== shownTarget)) continue;
+    if (!from || from === lang || (what === 'mine' && lang !== shownTarget && from !== shownTarget)) continue;
     var text = lang === shownTarget ? b.trans : ((b.extraFin && b.extraFin[lang]) || '');
     if (b.spText !== text) { b.spText = text; b.spSince = now; continue; }
     if (b.origTail || now - b.spSince < 900) continue;
@@ -1592,7 +1769,14 @@ $('voice').onchange = function () { if (this.value) { $('voiceId').value = this.
 $('voiceId').onchange = saveSettings;
 $('elKey').onchange = saveSettings;
 $('speak').onchange = function () { fillDeviceVoices(); saveSettings(); };
+$('voiceBtn').title = 'Turn the read-aloud voice on or off';
 $('devVoice').onchange = saveSettings;
+$('sxVoice').onchange = saveSettings;
+$('sxLoad').onclick = loadSxVoices;
+$('earMode').onchange = saveSettings;
+$('micSel').onchange = function () { changed(); };
+$('micSel').onfocus = function () { fillMics(); };
+if (navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', fillMics);
 document.querySelectorAll('input[name="speakWhat"], input[name="engine"]').forEach(function (r) { r.onchange = saveSettings; });
 $('testVoice').onclick = function () {
   var lang = speakLang();
